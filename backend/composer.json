@@ -1,0 +1,17 @@
+{
+    "name": "apparel-pos/backend",
+    "description": "Backend API for Apparel POS System",
+    "type": "project",
+    "require": {
+        "php": ">=8.2",
+        "vlucas/phpdotenv": "^5.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true
+    }
+}

@@ -1,0 +1,85 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: apparel_pos_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: apparel_pos
+      MYSQL_USER: pos_user
+      MYSQL_PASSWORD: pos_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpassword"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - apparel_pos_network
+
+  php:
+    image: php:8.2-fpm
+    container_name: apparel_pos_php
+    working_dir: /var/www/html
+    volumes:
+      - ./backend:/var/www/html
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: apparel_pos
+      DB_USER: pos_user
+      DB_PASS: pos_password
+      JWT_SECRET: dev-secret-key-change-in-production
+      JWT_EXPIRY: 86400
+      CORS_ORIGIN: http://localhost:3000
+      APP_ENV: development
+      TIMEZONE: UTC
+    command: >
+      sh -c "
+        docker-php-ext-install mysqli pdo pdo_mysql &&
+        php -S 0.0.0.0:8000 -t /var/www/html
+      "
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "php", "-v"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - apparel_pos_network
+
+  frontend:
+    image: node:20-alpine
+    container_name: apparel_pos_frontend
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+    ports:
+      - "3000:3000"
+    environment:
+      VITE_API_BASE_URL: http://localhost:8000
+      VITE_STORE_ID: store-001
+    command: sh -c "npm install && npm run dev -- --host"
+    healthcheck:
+      test: ["CMD", "node", "--version"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - apparel_pos_network
+
+volumes:
+  mysql_data:
+
+networks:
+  apparel_pos_network:
+    driver: bridge
